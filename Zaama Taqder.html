@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Habit Pop</title>
+<meta name="claude:search" content="A colorful monthly habit tracker. Check off today's habits, see a month grid, streaks and a success rate, and add or edit habits.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f5f2ff;--card:#fff;--ink:#271a5c;--soft:#6d6396;--line:#e4defa;--hero:#5b3fd9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#17122e;--card:#241d45;--ink:#f3f0ff;--soft:#b3aadb;--line:#3a3166}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#17122e;--card:#241d45;--ink:#f3f0ff;--soft:#b3aadb;--line:#3a3166}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Nunito,system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:16px}
+h1,h2,.big{font-family:Fredoka,system-ui,sans-serif;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:8px 14px;font-weight:800}
+button:focus-visible,input:focus-visible{outline:3px solid #ff8a3d;outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hero{background:var(--hero);color:#fff;border-radius:32px;padding:22px;margin:12px 0;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.ring{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring span{width:100px;height:100px;border-radius:50%;background:var(--hero);display:grid;place-items:center;font:700 30px Fredoka,sans-serif}
+.big{font-size:34px}
+.habit{display:flex;gap:12px;align-items:center;width:100%;text-align:start;margin:8px 0;padding:12px;border-radius:22px}
+.dot{width:40px;height:40px;border-radius:50%;border:4px solid var(--c);display:grid;place-items:center;flex:none;font-size:22px}
+.on .dot{background:var(--c);color:#fff;animation:pop .3s}
+.on{border-color:var(--c)}
+@keyframes pop{50%{transform:scale(1.3)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.name{flex:1;overflow-wrap:anywhere}small{color:var(--soft);display:block}
+.scroll{overflow-x:auto;background:var(--card);border-radius:22px;padding-block:10px;padding-inline:0 10px}
+table{border-collapse:separate;border-spacing:0}td,th{padding:2px}
+th{font-size:12px;color:var(--soft)}
+td:first-child,th:first-child{z-index:2;padding-inline:12px 6px;position:sticky;inset-inline-start:0;background:var(--card);text-align:start;min-width:140px;max-width:170px;font-size:13px;color:var(--ink)}
+.cell{width:28px;height:28px;padding:0;border-radius:9px}
+.cell.on{background:var(--c)}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+input{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 12px}
+#n{flex:1;min-width:180px}#g{width:90px}
+</style></head><body><main>
+<div class="row"><h1 style="flex:1">Ze3ma Ta9der !</h1><button id="prev" aria-label="Previous month">‹</button><b id="month"></b><b id="today" style="background:#ffd23f;color:#271a5c;border-radius:12px;padding:4px 10px"></b><button id="next" aria-label="Next month">›</button></div>
+<section class="hero"><div class="ring" id="ring"><span id="pct"></span></div><div><div class="big" id="msg"></div><div id="sub"></div></div><div style="margin-inline-start:auto;text-align:center"><div class="ring" id="dring"><span id="dpct"></span></div><b id="dlabel"></b></div></section>
+<div class="row"><button class="tab" data-v="day">Day</button><button class="tab" data-v="month">Month</button><button class="tab" data-v="edit">Edit habits</button><select id="lang" aria-label="Language" style="margin-inline-start:auto;font:800 16px Nunito,sans-serif;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:8px"><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select></div>
+<div id="view"></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),C=['#ff5d9e','#ff8a3d','#e8ad00','#3dbb63','#1fa9e0','#8b6cf6'];
+const seed=['Drink water','Read 20 minutes','Walk 10 000 steps','Sleep before 11 pm','Eat fruit','Plan my day','No phone in bed','Sport'];
+let S={habits:seed.map((n,i)=>({id:'h'+i,n,g:n==='Sport'?4:30})),done:{}};
+try{const s=JSON.parse(localStorage.getItem('habitpop'));if(s&&s.habits)S=s}catch(e){}
+const W={day:['Jour','Day','اليوم'],month:['Mois','Month','الشهر'],edit:['Modifier','Edit habits','تعديل العادات'],
+m5:['Excellent ! 🏆','Excellent! 🏆','ممتاز! 🏆'],m4:['Bravo ! 🎉','Good job! 🎉','أحسنت! 🎉'],m3:['Continuez 💪','Keep pushing 💪','واصل 💪'],m1:['C’est parti 🌱','You’ve started 🌱','لقد بدأت 🌱'],m0:['Nouveau mois ✨','Fresh month ✨','شهر جديد ✨'],
+sub:['{a} validations sur {b} ce mois','{a} of {b} check-ins this month','{a} من {b} إنجازًا هذا الشهر'],stat:['{a}/{b} ce mois, série de jours : {c}','{a}/{b} this month, {c} day streak','{a}/{b} هذا الشهر، أيام متتالية: {c}'],
+today:['Aujourd’hui','Today','اليوم'],habit:['Habitude','Habit','العادة'],name:['Nom de l’habitude','Habit name','اسم العادة'],goal:['Objectif mensuel','Monthly goal','الهدف الشهري'],del:['Supprimer','Delete','حذف'],sure:['Confirmer','Confirm delete','تأكيد الحذف'],new:['Nouvelle habitude','New habit','عادة جديدة'],add:['Ajouter','Add habit','إضافة']};
+const lang=()=>S.lang||'en',loc=()=>lang()==='ar'?'ar-DZ':lang();
+const tr=(k,v={})=>W[k][['fr','en','ar'].indexOf(lang())].replace(/\{(\w)\}/g,(_,x)=>v[x]);
+const save=()=>{try{localStorage.setItem('habitpop',JSON.stringify(S))}catch(e){}};
+const now=new Date();let y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),view='day',pending=null;
+const days=()=>new Date(y,m+1,0).getDate(),key=(h,day)=>h.id+'|'+y+'-'+(m+1)+'-'+day;
+const has=(h,day)=>!!S.done[key(h,day)],future=day=>new Date(y,m,day)>now;
+const count=h=>{let c=0;for(let i=1;i<=days();i++)if(has(h,i))c++;return c};
+function streak(h){let t=new Date(),c=0;const k=()=>h.id+'|'+t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate();if(!S.done[k()])t.setDate(t.getDate()-1);while(S.done[k()]){c++;t.setDate(t.getDate()-1)}return c}
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const color=(e,i)=>e.style.setProperty('--c',C[i%C.length]);
+function toggle(h,day){const k=key(h,day);S.done[k]?delete S.done[k]:S.done[k]=1;save();draw()}
+function draw(){
+ let got=0,goal=0;S.habits.forEach(h=>{const g=Math.min(h.g,days());goal+=g;got+=Math.min(count(h),g)});
+ const p=goal?Math.round(got/goal*100):0;
+ document.documentElement.lang=lang();document.documentElement.dir=lang()==='ar'?'rtl':'ltr';$('lang').value=lang();
+ $('month').textContent=new Date(y,m).toLocaleDateString(loc(),{month:'long',year:'numeric'});
+ $('pct').textContent=p+'%';
+ d=Math.min(d,days());
+ const dp=S.habits.length?Math.round(S.habits.filter(h=>has(h,d)).length/S.habits.length*100):0;
+ $('today').textContent=new Date(y,m,d).toLocaleDateString(loc(),{weekday:'long',day:'numeric'});
+ $('dpct').textContent=dp+'%';
+ $('dring').style.background=`conic-gradient(#ffd23f ${dp}%,#ffffff40 0)`;
+ $('dlabel').textContent=new Date(y,m,d).toDateString()===now.toDateString()?tr('today'):tr('day')+' '+d;
+ $('ring').style.background=`conic-gradient(#ffd23f ${p}%,#ffffff40 0)`;
+ $('msg').textContent=tr(p>95?'m5':p>80?'m4':p>50?'m3':p>0?'m1':'m0');
+ $('sub').textContent=tr('sub',{a:got,b:goal});
+ document.querySelectorAll('.tab').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===view);b.textContent=tr(b.dataset.v)});
+ const V=$('view'),old=V.querySelector('.scroll'),x=old?old.scrollLeft:0;V.textContent='';
+ if(view==='day'){
+  d=Math.min(d,days());
+  const r=el('div','row');r.style.marginTop='16px';
+  const a=el('button','', '‹'),b=el('button','','›');a.disabled=d===1;b.disabled=d===days()||future(d+1);
+  a.onclick=()=>{d--;draw()};b.onclick=()=>{d++;draw()};
+  r.append(a,el('h2','',new Date(y,m,d).toLocaleDateString(loc(),{weekday:'long',day:'numeric',month:'short'})),b);V.append(r);
+  S.habits.forEach((h,i)=>{const on=has(h,d),btn=el('button','habit'+(on?' on':''));color(btn,i);btn.disabled=future(d);btn.setAttribute('aria-pressed',on);
+   const t=el('span','name',h.n);t.append(el('small','',tr('stat',{a:count(h),b:Math.min(h.g,days()),c:streak(h)})));
+   btn.append(el('span','dot',on?'✓':''),t);btn.onclick=()=>toggle(h,d);V.append(btn)});
+ }else if(view==='month'){
+  const w=el('div','scroll'),t=el('table'),top=t.insertRow();w.style.marginTop='16px';top.append(el('th','',tr('habit')));
+  for(let i=1;i<=days();i++)top.append(el('th','',i));
+  S.habits.forEach((h,n)=>{const r=t.insertRow();r.insertCell().textContent=h.n;
+   for(let i=1;i<=days();i++){const b=el('button','cell'+(has(h,i)?' on':''));color(b,n);b.disabled=future(i);b.setAttribute('aria-label',h.n+', '+tr('day')+' '+i);b.setAttribute('aria-pressed',has(h,i));b.onclick=()=>toggle(h,i);r.insertCell().append(b)}});
+  w.append(t);V.append(w);w.scrollLeft=x;
+  const G=el('div');G.style.cssText='background:var(--card);border-radius:22px;padding:14px;margin-top:12px';
+  G.append(el('h2','',{fr:'Progression par jour',en:'Daily progress',ar:'التقدم اليومي'}[lang()]));
+  const B=el('div');B.style.cssText='display:flex;align-items:flex-end;gap:2px;height:160px;margin-top:10px;border-bottom:2px solid var(--line);border-top:2px dashed var(--line)';
+  const A=el('div');A.style.cssText='display:flex;gap:2px;font-size:clamp(7px,2vw,11px);letter-spacing:-.5px;color:var(--soft);text-align:center';
+  for(let i=1;i<=days();i++){const q=S.habits.length?Math.round(S.habits.filter(h=>has(h,i)).length/S.habits.length*100):0;
+   const c=el('div');c.style.cssText=`flex:1;min-width:0;height:${q}%;background:${C[(i-1)%C.length]};border-radius:5px 5px 0 0`;c.title=tr('day')+' '+i+': '+q+'%';B.append(c);
+   const l=el('span','',i);l.style.cssText='flex:1;min-width:0';A.append(l)}
+  G.append(el('small','','100%'),B,A);V.append(G);
+ }else{
+  S.habits.forEach((h,i)=>{const r=el('div','row');r.style.marginTop='10px';
+   const n=el('input');n.value=h.n;n.style.flex='1';n.setAttribute('aria-label',tr('name'));n.onchange=()=>{h.n=n.value.trim()||h.n;save()};
+   const g=el('input');g.type='number';g.min=1;g.max=31;g.value=h.g;g.style.width='80px';g.setAttribute('aria-label',tr('goal'));g.onchange=()=>{h.g=Math.max(1,Math.min(31,+g.value||1));save();draw()};
+   const x=el('button','',tr(pending===h.id?'sure':'del'));x.onclick=()=>{if(pending===h.id){S.habits.splice(i,1);save()}else pending=h.id;draw()};
+   r.append(n,g,x);V.append(r)});
+  const f=el('form');f.innerHTML='<input id="n" placeholder="New habit" aria-label="New habit" required><input id="g" type="number" min="1" max="31" value="30" aria-label="Monthly goal"><button>Add habit</button>';
+  f.onsubmit=e=>{e.preventDefault();S.habits.push({id:'h'+Date.now(),n:$('n').value.trim()||tr('new'),g:+$('g').value||30});save();draw()};V.append(f);$('n').placeholder=tr('new');$('n').setAttribute('aria-label',tr('new'));$('g').setAttribute('aria-label',tr('goal'));f.querySelector('button').textContent=tr('add');
+ }
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;pending=null;draw()});
+const move=s=>{const t=new Date(y,m+s);y=t.getFullYear();m=t.getMonth();d=(y===now.getFullYear()&&m===now.getMonth())?now.getDate():1;draw()};
+$('lang').onchange=e=>{S.lang=e.target.value;save();draw()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+draw();
+</script></body></html>
